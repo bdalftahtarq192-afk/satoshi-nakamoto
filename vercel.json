@@ -1,0 +1,15 @@
+{
+  "routes": [
+    {
+      "src": "/validation-key.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "satoshi-nakamoto-test.vercel.app"
+        }
+      ],
+      "dest": "/validation-key-test.txt"
+    },
+    { "handle": "filesystem" }
+  ]
+}
