@@ -18,7 +18,7 @@ button{background:#f5a623;border:0;padding:15px 30px;font-size:18px;border-radiu
 <button id="pay">دفع 0.01 Test-Pi</button>
 <div id="status"></div>
 <script>
-Pi.init({version:"2.0",sandbox:true});
+Pi.init({version:"2.0",sandbox:false});
 let user=null;
 const s=document.getElementById("status");
 document.getElementById("login").onclick=async()=>{
