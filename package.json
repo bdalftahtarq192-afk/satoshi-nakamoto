@@ -1,0 +1,7 @@
+{
+  "name": "satoshi-nakamoto",
+  "private": true,
+  "dependencies": {
+    "pi-backend": "latest"
+  }
+}
