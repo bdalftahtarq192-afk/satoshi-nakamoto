@@ -2,12 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Satoshi Nakamoto</title>
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 <style>
-body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#0f0f1a;color:#fff}
-button{background:#f5a623;border:0;padding:15px 30px;font-size:18px;border-radius:10px;margin:10px;width:90%}
+body{font-family:sans-serif;text-align:center;padding:40px 20px}
+button{background:#f5a623;border:0;padding:15px 25px;margin:10px;border-radius:10px;font-size:18px}
 #status{margin-top:20px;word-break:break-all}
 </style>
 </head>
@@ -21,21 +21,36 @@ button{background:#f5a623;border:0;padding:15px 30px;font-size:18px;border-radiu
 Pi.init({version:"2.0",sandbox:false});
 let user=null;
 const s=document.getElementById("status");
+async function post(url,data){
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  if(!r.ok) throw new Error(url+" "+r.status);
+  return r.json().catch(()=>({}));
+}
 document.getElementById("login").onclick=async()=>{
- try{
-  const auth=await Pi.authenticate(["username","payments"],p=>{s.textContent="دفعة غير مكتملة: "+p.identifier});
-  user=auth.user;
-  s.textContent="أهلاً "+user.username;
- }catch(e){s.textContent="خطأ: "+e.message}
+  try{
+    const auth=await Pi.authenticate(["username","payments"],async(p)=>{
+      s.textContent="في دفعة قديمة، بنكملها...";
+      if(p.transaction&&p.transaction.txid) await post("/api/complete",{paymentId:p.identifier,txid:p.transaction.txid});
+      else await post("/api/approve",{paymentId:p.identifier});
+    });
+    user=auth.user;
+    s.textContent="أهلاً "+user.username;
+  }catch(e){s.textContent="خطأ: "+e.message}
 };
 document.getElementById("pay").onclick=()=>{
- if(!user){s.textContent="سجل دخول الأول";return}
- Pi.createPayment({amount:0.01,memo:"Test payment",metadata:{type:"test"}},{
-  onReadyForServerApproval:id=>{s.textContent="بانتظار موافقة السيرفر: "+id},
-  onReadyForServerCompletion:(id,tx)=>{s.textContent="تمت: "+tx},
-  onCancel:id=>{s.textContent="اتلغت"},
-  onError:(e,p)=>{s.textContent="خطأ: "+e.message}
- });
+  Pi.createPayment({amount:0.01,memo:"Test payment",metadata:{test:true}},{
+    onReadyForServerApproval:async(id)=>{
+      s.textContent="بنوافق على الدفعة...";
+      await post("/api/approve",{paymentId:id});
+    },
+    onReadyForServerCompletion:async(id,txid)=>{
+      s.textContent="بننهي الدفعة...";
+      await post("/api/complete",{paymentId:id,txid:txid});
+      s.textContent="تم الدفع بنجاح ✅";
+    },
+    onCancel:()=>{s.textContent="اتلغت الدفعة"},
+    onError:(e)=>{s.textContent="خطأ: "+e.message}
+  });
 };
 </script>
 </body>
