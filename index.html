@@ -1,56 +1,67 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Satoshi Nakamoto</title>
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 <style>
-body{font-family:sans-serif;text-align:center;padding:40px 20px}
-button{background:#f5a623;border:0;padding:15px 25px;margin:10px;border-radius:10px;font-size:18px}
-#status{margin-top:20px;word-break:break-all}
+body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#111;color:#fff}
+button{display:block;width:100%;max-width:320px;margin:14px auto;padding:16px;font-size:18px;border:0;border-radius:12px;background:#f5a623;color:#111;font-weight:bold}
+#claim{background:#2ecc71}
 </style>
 </head>
 <body>
-<h1>ساتوشي ناكاموتو</h1>
-<p>تطبيق اختبار على شبكة Pi التجريبية</p>
+<h1>Satoshi Nakamoto</h1>
+<p id="status">اضغط تسجيل الدخول</p>
 <button id="login">تسجيل الدخول بـ Pi</button>
-<button id="pay">دفع 0.01 Test-Pi</button>
-<div id="status"></div>
+<button id="pay">ادفع 0.1 Test-Pi</button>
+<button id="claim">استلم 0.01 Test-Pi</button>
 <script>
-Pi.init({version:"2.0",sandbox:false});
-let user=null;
-const s=document.getElementById("status");
-async function post(url,data){
-  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-  if(!r.ok) throw new Error(url+" "+r.status);
-  return r.json().catch(()=>({}));
-}
-document.getElementById("login").onclick=async()=>{
-  try{
-    const auth=await Pi.authenticate(["username","payments"],async(p)=>{
-      s.textContent="في دفعة قديمة، بنكملها...";
-      if(p.transaction&&p.transaction.txid) await post("/api/complete",{paymentId:p.identifier,txid:p.transaction.txid});
-      else await post("/api/approve",{paymentId:p.identifier});
-    });
-    user=auth.user;
-    s.textContent="أهلاً "+user.username;
-  }catch(e){s.textContent="خطأ: "+e.message}
-};
-document.getElementById("pay").onclick=()=>{
-  Pi.createPayment({amount:0.01,memo:"Test payment",metadata:{test:true}},{
-    onReadyForServerApproval:async(id)=>{
-      s.textContent="بنوافق على الدفعة...";
-      await post("/api/approve",{paymentId:id});
-    },
-    onReadyForServerCompletion:async(id,txid)=>{
-      s.textContent="بننهي الدفعة...";
-      await post("/api/complete",{paymentId:id,txid:txid});
-      s.textContent="تم الدفع بنجاح ✅";
-    },
-    onCancel:()=>{s.textContent="اتلغت الدفعة"},
-    onError:(e)=>{s.textContent="خطأ: "+e.message}
+Pi.init({ version: "2.0", sandbox: false });
+const statusEl = document.getElementById('status');
+let accessToken = null;
+
+async function login() {
+  const auth = await Pi.authenticate(['username', 'payments'], function(payment) {
+    console.log('Incomplete payment', payment);
   });
+  accessToken = auth.accessToken;
+  statusEl.textContent = 'أهلاً ' + auth.user.username;
+  return auth;
+}
+
+document.getElementById('login').onclick = async () => {
+  try { await login(); } catch (e) { statusEl.textContent = 'خطأ: ' + e.message; }
+};
+
+document.getElementById('pay').onclick = () => {
+  Pi.createPayment({
+    amount: 0.1,
+    memo: 'Satoshi test payment',
+    metadata: { type: 'u2a-test' }
+  }, {
+    onReadyForServerApproval: async (paymentId) => {
+      await fetch('/api/approve', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ paymentId }) });
+    },
+    onReadyForServerCompletion: async (paymentId, txid) => {
+      await fetch('/api/complete', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ paymentId, txid }) });
+      statusEl.textContent = 'تم الدفع بنجاح';
+    },
+    onCancel: () => { statusEl.textContent = 'تم الإلغاء'; },
+    onError: (e) => { statusEl.textContent = 'خطأ: ' + e.message; }
+  });
+};
+
+document.getElementById('claim').onclick = async () => {
+  try {
+    if (!accessToken) await login();
+    statusEl.textContent = 'جاري الإرسال...';
+    const r = await fetch('/api/a2u', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ accessToken }) });
+    const data = await r.json();
+    statusEl.textContent = r.ok ? 'تم الاستلام بنجاح ✅' : 'خطأ: ' + JSON.stringify(data);
+  } catch (e) { statusEl.textContent = 'خطأ: ' + e.message; }
 };
 </script>
 </body>
