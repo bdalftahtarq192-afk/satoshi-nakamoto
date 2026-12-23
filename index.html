@@ -1,17 +1,42 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Satoshi Nakamoto Tribute</title>
+<title>Satoshi Nakamoto</title>
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#0f0f1a;color:#fff}
+button{background:#f5a623;border:0;padding:15px 30px;font-size:18px;border-radius:10px;margin:10px;width:90%}
+#status{margin-top:20px;word-break:break-all}
+</style>
 </head>
 <body>
-<h1>Satoshi Nakamoto</h1>
-<p>An unofficial, educational tribute to the creator of Bitcoin and the history of decentralized money.</p>
-<p>This app is not affiliated with or endorsed by Satoshi Nakamoto, Bitcoin, or Pi Network.</p>
+<h1>ساتوشي ناكاموتو</h1>
+<p>تطبيق اختبار على شبكة Pi التجريبية</p>
+<button id="login">تسجيل الدخول بـ Pi</button>
+<button id="pay">دفع 0.01 Test-Pi</button>
+<div id="status"></div>
 <script>
-Pi.init({ version: "2.0" });
+Pi.init({version:"2.0",sandbox:true});
+let user=null;
+const s=document.getElementById("status");
+document.getElementById("login").onclick=async()=>{
+ try{
+  const auth=await Pi.authenticate(["username","payments"],p=>{s.textContent="دفعة غير مكتملة: "+p.identifier});
+  user=auth.user;
+  s.textContent="أهلاً "+user.username;
+ }catch(e){s.textContent="خطأ: "+e.message}
+};
+document.getElementById("pay").onclick=()=>{
+ if(!user){s.textContent="سجل دخول الأول";return}
+ Pi.createPayment({amount:0.01,memo:"Test payment",metadata:{type:"test"}},{
+  onReadyForServerApproval:id=>{s.textContent="بانتظار موافقة السيرفر: "+id},
+  onReadyForServerCompletion:(id,tx)=>{s.textContent="تمت: "+tx},
+  onCancel:id=>{s.textContent="اتلغت"},
+  onError:(e,p)=>{s.textContent="خطأ: "+e.message}
+ });
+};
 </script>
 </body>
 </html>
