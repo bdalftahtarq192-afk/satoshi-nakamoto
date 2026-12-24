@@ -20,15 +20,24 @@ button { display: block; margin: 15px auto; padding: 15px 30px; font-size: 18px;
 <button id="claimBtn">Claim Daily</button>
 
 <script>
-Pi.init({ version: "2.0", sandbox: false });
-
 let accessToken = null;
 
 function setStatus(text) {
   document.getElementById('status').textContent = text;
 }
 
+window.onerror = function(message) {
+  setStatus('خطأ: ' + message);
+};
+
+try {
+  Pi.init({ version: "2.0", sandbox: false });
+} catch (e) {
+  setStatus('خطأ Pi: ' + e.message);
+}
+
 document.getElementById('loginBtn').onclick = async function() {
+  setStatus('جاري تسجيل الدخول...');
   try {
     const auth = await Pi.authenticate(
       ['username', 'payments', 'wallet_address'],
@@ -65,4 +74,49 @@ document.getElementById('payBtn').onclick = function() {
         await fetch('/api/approve', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body
+          body: JSON.stringify({ paymentId: paymentId })
+        });
+      },
+      onReadyForServerCompletion: async function(paymentId, txid) {
+        await fetch('/api/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paymentId: paymentId, txid: txid })
+        });
+        setStatus('تم الدفع بنجاح ✅');
+      },
+      onCancel: function(paymentId) {
+        setStatus('تم إلغاء الدفع');
+      },
+      onError: function(error, payment) {
+        setStatus('خطأ في الدفع: ' + error.message);
+      }
+    }
+  );
+};
+
+document.getElementById('claimBtn').onclick = async function() {
+  if (!accessToken) {
+    setStatus('سجل دخول الأول');
+    return;
+  }
+
+  setStatus('جاري الاستلام...');
+
+  try {
+    const r = await fetch('/api/a2u', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: accessToken })
+    });
+
+    const data = await r.json();
+    setStatus(r.ok ? 'تم الاستلام بنجاح ✅' : 'خطأ: ' + JSON.stringify(data));
+  } catch (e) {
+    setStatus('خطأ: ' + e.message);
+  }
+};
+</script>
+
+</body>
+</html>
