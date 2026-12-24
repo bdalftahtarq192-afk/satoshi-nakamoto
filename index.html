@@ -6,117 +6,70 @@
 <title>Satoshi Nakamoto Test</title>
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 <style>
-body { font-family: sans-serif; text-align: center; padding: 30px; }
-button { display: block; margin: 15px auto; padding: 15px 30px; font-size: 18px; }
+body{font-family:sans-serif;text-align:center;padding:25px;font-size:22px}
+button{display:block;width:95%;margin:18px auto;padding:20px;font-size:24px;border-radius:14px}
 </style>
 </head>
 <body>
-
-<h1>Satoshi Nakamoto Test</h1>
+<h1>Satoshi Nakamoto</h1>
+<p>صفحة تعليمية تاريخية عن ساتوشي ناكاموتو، مخترع البيتكوين</p>
 <p id="status">اضغط تسجيل الدخول</p>
-
 <button id="loginBtn">تسجيل الدخول</button>
+<button id="adBtn">شاهد إعلان</button>
 <button id="payBtn">ادفع 0.1 Test-Pi</button>
-<button id="claimBtn">Claim Daily</button>
-
+<button id="claimBtn">Claim Daily 0.01</button>
 <script>
-let accessToken = null;
+let accessToken=null;
+function setStatus(t){document.getElementById('status').textContent=t;}
+window.onerror=function(m){setStatus('خطأ: '+m);};
+try{Pi.init({version:"2.0",sandbox:false});}catch(e){setStatus('خطأ Pi: '+e.message);}
 
-function setStatus(text) {
-  document.getElementById('status').textContent = text;
-}
-
-window.onerror = function(message) {
-  setStatus('خطأ: ' + message);
+document.getElementById('loginBtn').onclick=async function(){
+try{
+setStatus('جاري تسجيل الدخول...');
+const auth=await Pi.authenticate(['username','payments','wallet_address'],function(p){setStatus('دفعة غير مكتملة: '+p.identifier);});
+accessToken=auth.accessToken;
+setStatus('مرحباً '+auth.user.username);
+}catch(e){setStatus('خطأ تسجيل: '+e.message);}
 };
 
-try {
-  Pi.init({ version: "2.0", sandbox: false });
-} catch (e) {
-  setStatus('خطأ Pi: ' + e.message);
-}
-
-document.getElementById('loginBtn').onclick = async function() {
-  setStatus('جاري تسجيل الدخول...');
-  try {
-    const auth = await Pi.authenticate(
-      ['username', 'payments', 'wallet_address'],
-      function(payment) {
-        if (payment.transaction && payment.transaction.txid) {
-          fetch('/api/complete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              paymentId: payment.identifier,
-              txid: payment.transaction.txid
-            })
-          });
-        }
-      }
-    );
-
-    accessToken = auth.accessToken;
-    setStatus('أهلاً ' + auth.user.username);
-  } catch (e) {
-    setStatus('خطأ في تسجيل الدخول: ' + e.message);
-  }
+document.getElementById('adBtn').onclick=async function(){
+try{
+setStatus('جاري تحميل الإعلان...');
+let ready=await Pi.Ads.isAdReady('interstitial');
+if(!ready.ready){await Pi.Ads.requestAd('interstitial');}
+const result=await Pi.Ads.showAd('interstitial');
+setStatus('نتيجة الإعلان: '+result.result);
+}catch(e){setStatus('خطأ إعلان: '+e.message);}
 };
 
-document.getElementById('payBtn').onclick = function() {
-  Pi.createPayment(
-    {
-      amount: 0.1,
-      memo: 'Test payment',
-      metadata: { type: 'test' }
-    },
-    {
-      onReadyForServerApproval: async function(paymentId) {
-        await fetch('/api/approve', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paymentId: paymentId })
-        });
-      },
-      onReadyForServerCompletion: async function(paymentId, txid) {
-        await fetch('/api/complete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paymentId: paymentId, txid: txid })
-        });
-        setStatus('تم الدفع بنجاح ✅');
-      },
-      onCancel: function(paymentId) {
-        setStatus('تم إلغاء الدفع');
-      },
-      onError: function(error, payment) {
-        setStatus('خطأ في الدفع: ' + error.message);
-      }
-    }
-  );
+document.getElementById('payBtn').onclick=function(){
+if(!accessToken){setStatus('سجل دخول الأول');return;}
+setStatus('جاري إنشاء الدفعة...');
+Pi.createPayment({amount:0.1,memo:'Test payment',metadata:{type:'test'}},{
+onReadyForServerApproval:async function(paymentId){
+setStatus('جاري الموافقة...');
+await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paymentId:paymentId})});
+},
+onReadyForServerCompletion:async function(paymentId,txid){
+setStatus('جاري الإكمال...');
+await fetch('/api/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paymentId:paymentId,txid:txid})});
+setStatus('تم الدفع بنجاح');
+},
+onCancel:function(){setStatus('تم إلغاء الدفع');},
+onError:function(e){setStatus('خطأ في الدفع: '+e.message);}
+});
 };
 
-document.getElementById('claimBtn').onclick = async function() {
-  if (!accessToken) {
-    setStatus('سجل دخول الأول');
-    return;
-  }
-
-  setStatus('جاري الاستلام...');
-
-  try {
-    const r = await fetch('/api/a2u', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accessToken: accessToken })
-    });
-
-    const data = await r.json();
-    setStatus(r.ok ? 'تم الاستلام بنجاح ✅' : 'خطأ: ' + JSON.stringify(data));
-  } catch (e) {
-    setStatus('خطأ: ' + e.message);
-  }
+document.getElementById('claimBtn').onclick=async function(){
+if(!accessToken){setStatus('سجل دخول الأول');return;}
+setStatus('جاري الاستلام...');
+try{
+const r=await fetch('/api/a2u',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken:accessToken})});
+const data=await r.json();
+setStatus(data.success?'تم إرسال 0.01 Test-Pi':'خطأ: '+JSON.stringify(data));
+}catch(e){setStatus('خطأ: '+e.message);}
 };
 </script>
-
 </body>
 </html>
