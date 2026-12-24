@@ -1,68 +1,68 @@
-
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Satoshi Nakamoto</title>
+<title>Satoshi Nakamoto Test</title>
 <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 <style>
-body{font-family:sans-serif;text-align:center;padding:40px 20px;background:#111;color:#fff}
-button{display:block;width:100%;max-width:320px;margin:14px auto;padding:16px;font-size:18px;border:0;border-radius:12px;background:#f5a623;color:#111;font-weight:bold}
-#claim{background:#2ecc71}
+body { font-family: sans-serif; text-align: center; padding: 30px; }
+button { display: block; margin: 15px auto; padding: 15px 30px; font-size: 18px; }
 </style>
 </head>
 <body>
-<h1>Satoshi Nakamoto</h1>
+
+<h1>Satoshi Nakamoto Test</h1>
 <p id="status">اضغط تسجيل الدخول</p>
-<button id="login">تسجيل الدخول بـ Pi</button>
-<button id="pay">ادفع 0.1 Test-Pi</button>
-<button id="claim">استلم 0.01 Test-Pi</button>
+
+<button id="loginBtn">تسجيل الدخول</button>
+<button id="payBtn">ادفع 0.1 Test-Pi</button>
+<button id="claimBtn">Claim Daily</button>
+
 <script>
 Pi.init({ version: "2.0", sandbox: false });
-const statusEl = document.getElementById('status');
+
 let accessToken = null;
 
-async function login() {
-  const auth = await Pi.authenticate(['username', 'payments'], function(payment) {
-    console.log('Incomplete payment', payment);
-  });
-  accessToken = auth.accessToken;
-  statusEl.textContent = 'أهلاً ' + auth.user.username;
-  return auth;
+function setStatus(text) {
+  document.getElementById('status').textContent = text;
 }
 
-document.getElementById('login').onclick = async () => {
-  try { await login(); } catch (e) { statusEl.textContent = 'خطأ: ' + e.message; }
-};
-
-document.getElementById('pay').onclick = () => {
-  Pi.createPayment({
-    amount: 0.1,
-    memo: 'Satoshi test payment',
-    metadata: { type: 'u2a-test' }
-  }, {
-    onReadyForServerApproval: async (paymentId) => {
-      await fetch('/api/approve', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ paymentId }) });
-    },
-    onReadyForServerCompletion: async (paymentId, txid) => {
-      await fetch('/api/complete', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ paymentId, txid }) });
-      statusEl.textContent = 'تم الدفع بنجاح';
-    },
-    onCancel: () => { statusEl.textContent = 'تم الإلغاء'; },
-    onError: (e) => { statusEl.textContent = 'خطأ: ' + e.message; }
-  });
-};
-
-document.getElementById('claim').onclick = async () => {
+document.getElementById('loginBtn').onclick = async function() {
   try {
-    if (!accessToken) await login();
-    statusEl.textContent = 'جاري الإرسال...';
-    const r = await fetch('/api/a2u', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ accessToken }) });
-    const data = await r.json();
-    statusEl.textContent = r.ok ? 'تم الاستلام بنجاح ✅' : 'خطأ: ' + JSON.stringify(data);
-  } catch (e) { statusEl.textContent = 'خطأ: ' + e.message; }
+    const auth = await Pi.authenticate(
+      ['username', 'payments', 'wallet_address'],
+      function(payment) {
+        if (payment.transaction && payment.transaction.txid) {
+          fetch('/api/complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              paymentId: payment.identifier,
+              txid: payment.transaction.txid
+            })
+          });
+        }
+      }
+    );
+
+    accessToken = auth.accessToken;
+    setStatus('أهلاً ' + auth.user.username);
+  } catch (e) {
+    setStatus('خطأ في تسجيل الدخول: ' + e.message);
+  }
 };
-</script>
-</body>
-</html>
+
+document.getElementById('payBtn').onclick = function() {
+  Pi.createPayment(
+    {
+      amount: 0.1,
+      memo: 'Test payment',
+      metadata: { type: 'test' }
+    },
+    {
+      onReadyForServerApproval: async function(paymentId) {
+        await fetch('/api/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body
